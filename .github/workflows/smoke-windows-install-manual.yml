@@ -1,0 +1,102 @@
+name: Manual Windows install smoke test
+
+# Runs release.yml's Windows install smoke test on demand, against the assets
+# of a release that already exists: a DRAFT included, which is the case it is
+# for. When `smoke-windows-install` goes red, `publish-release` never runs and
+# the release stays a draft; a re-run of that release replays the tag's own
+# copy of the test, so a fix to the test can only be proven here, from `main`,
+# on the same assets, without cutting another version.
+#
+#   gh workflow run smoke-windows-install-manual.yml --repo sovrium/sovrium -f tag=v0.48.1
+#
+# The steps are NOT written here: both this workflow and release.yml call
+# smoke-windows-install.yml, so they cannot drift apart.
+#
+# Two jobs, because reading a draft takes a write token. GitHub lists a draft
+# release only to a token that can push, so `fetch` holds `contents: write` and
+# runs nothing but `gh release download` and the artifact upload: no checkout,
+# no repository code, no third-party script. The smoke job, which runs
+# get.scoop.sh, gets a read-only token and no secret, as in release.yml. It
+# uses neither the `release` environment nor any release secret, and it
+# publishes, edits and pushes nothing.
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag whose Windows assets to install (e.g. v0.48.1; a draft is fine)'
+        required: true
+        type: string
+
+permissions: {}
+
+# The dispatch input, ONCE, as an environment variable: a `run:` reads
+# "${TAG}", never an `inputs.*` expression inside a script.
+env:
+  TAG: ${{ inputs.tag }}
+
+concurrency:
+  group: smoke-windows-install-manual-${{ inputs.tag }}
+  cancel-in-progress: false
+
+jobs:
+  fetch:
+    name: Fetch the release's Windows assets
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      # Drafts are visible only to a token with push access.
+      contents: write
+    steps:
+      - name: Download the assets from the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          if ! [[ "${TAG}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]; then
+            echo "::error::Not a release tag: '${TAG}'"
+            exit 1
+          fi
+          VERSION="${TAG#v}"
+          ZIP="sovrium-${VERSION}-windows-x64.zip"
+          mkdir -p archive signed
+          gh release download "${TAG}" --repo "${REPO}" --dir archive --pattern "${ZIP}"
+          gh release download "${TAG}" --repo "${REPO}" --dir signed \
+            --pattern "${ZIP}.sig" --pattern install.ps1 --pattern install.ps1.sig
+          # The same four files release.yml hands the smoke test, or nothing.
+          for f in "archive/${ZIP}" "signed/${ZIP}.sig" signed/install.ps1 signed/install.ps1.sig; do
+            if [ ! -s "$f" ]; then
+              echo "::error::${TAG} has no asset $(basename "$f")"
+              exit 1
+            fi
+          done
+          ls -l archive signed
+          gh release view "${TAG}" --repo "${REPO}" --json isDraft,isPrerelease,tagName
+
+      # The artifact names release.yml's `build-binary-windows` and
+      # `sign-release` upload, which the shared smoke test downloads.
+      - name: Hand the archive to the smoke test
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cli-archive-windows-x64
+          if-no-files-found: error
+          retention-days: 1
+          path: archive/
+
+      - name: Hand the signed install files to the smoke test
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-install-signed
+          if-no-files-found: error
+          retention-days: 1
+          path: signed/
+
+  smoke:
+    name: Smoke-test the Windows installs
+    needs: [fetch]
+    permissions:
+      contents: read
+    uses: ./.github/workflows/smoke-windows-install.yml
+    with:
+      tag: ${{ inputs.tag }}

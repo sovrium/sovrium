@@ -3,6 +3,23 @@
   "schemaVersion": 1,
   "releases": [
     {
+      "version": "0.48.2",
+      "date": "2026-12-02",
+      "compareUrl": "https://github.com/sovrium/sovrium/compare/v0.48.1...v0.48.2",
+      "sections": [
+        {
+          "kind": "other",
+          "heading": "Notes",
+          "entries": [
+            {
+              "scope": null,
+              "text": "Publishes 0.48.0 and 0.48.1, which were tagged but never released; their changes are listed under those versions."
+            }
+          ]
+        }
+      ]
+    },
+    {
       "version": "0.48.1",
       "date": "2026-12-02",
       "compareUrl": "https://github.com/sovrium/sovrium/compare/v0.48.0...v0.48.1",

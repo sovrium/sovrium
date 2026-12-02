@@ -1,3 +1,9 @@
+## [0.48.2](https://github.com/sovrium/sovrium/compare/v0.48.1...v0.48.2) (2026-12-02)
+
+### Notes
+
+- Publishes 0.48.0 and 0.48.1, which were tagged but never released; their changes are listed under those versions.
+
 ## [0.48.1](https://github.com/sovrium/sovrium/compare/v0.48.0...v0.48.1) (2026-12-02)
 
 ### Bug Fixes
